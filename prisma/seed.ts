@@ -33,9 +33,9 @@ const PRODUCTS: Seed[] = [
   { slug: "high-waist-jeans", name: "High-Waist Jeans", category: "women", price: 6200, description: "Straight-leg jeans with a high rise.", sizes: ["26", "28", "30", "32"], colors: ["Blue", "Black"] },
   { slug: "satin-blouse", name: "Satin Blouse", category: "women", price: 4800, description: "Satin blouse with a relaxed drape.", sizes: ["XS", "S", "M", "L"], colors: ["Purple", "Ivory"] },
   { slug: "trench-coat", name: "Trench Coat", category: "women", price: 11900, description: "Belted trench in water-resistant cotton.", sizes: ["S", "M", "L"], colors: ["Beige"] },
-  { slug: "everyday-tote", name: "Everyday Tote", category: "accessories", price: 2500, description: "Roomy tote with reinforced handles, light enough for everyday errands.", sizes: ["One size"], colors: ["Natural", "Black"] },
+  { slug: "everyday-tote", name: "Everyday Tote", category: "accessories", price: 2500, description: "Roomy everyday tote with two handles.", sizes: ["One size"], colors: ["Natural", "Black"] },
   { slug: "trucker-cap", name: "Trucker Cap", category: "accessories", price: 1800, description: "Foam-front trucker cap with a breathable mesh back and snap closure.", sizes: ["One size"], colors: ["White", "Navy"] },
-  { slug: "wool-scarf", name: "Striped Wool Scarf", category: "accessories", price: 3200, description: "Soft striped wool scarf with fringed ends, long enough to wrap twice.", sizes: ["One size"], colors: ["Red Stripe", "Grey Stripe"] },
+  { slug: "wool-scarf", name: "Striped Scarf", category: "accessories", price: 3200, description: "Soft striped scarf with fringed ends, long enough to wrap twice.", sizes: ["One size"], colors: ["Black", "Pink"] },
   { slug: "leather-belt", name: "Leather Belt", category: "accessories", price: 2900, description: "Full-grain leather belt with a brass buckle.", sizes: ["S", "M", "L"], colors: ["Brown", "Black"] },
 ];
 
