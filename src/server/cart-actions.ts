@@ -1,6 +1,11 @@
 "use server";
 import type { CartDetail, CartLine, CartProblem } from "@/lib/cart-types";
 import { loadVariants, parseLines, validateCart } from "@/server/cart-check";
+import { db } from "@/server/db";
+import { orderTotals } from "@/lib/money";
+import { makeOrderNumber } from "@/server/order-number";
+import { getStripe } from "@/server/stripe";
+import { site } from "@/lib/site";
 
 export async function getCartDetails(lines: CartLine[]): Promise<{ details: CartDetail[]; problems: CartProblem[] }> {
   if (lines.length === 0) return { details: [], problems: [] };
@@ -15,4 +20,47 @@ export async function getCartDetails(lines: CartLine[]): Promise<{ details: Cart
   });
   const check = await validateCart(parsed.lines, async () => rows);
   return { details, problems: check.ok ? [] : check.problems };
+}
+
+export async function startCheckout(lines: CartLine[]): Promise<{ url: string } | { problems: CartProblem[] } | { error: string }> {
+  const check = await validateCart(lines, loadVariants);
+  if (!check.ok) return { problems: check.problems };
+  const { subtotalCents, totalCents } = orderTotals(check.lines);
+  try {
+    // Create the Stripe client first: a missing or non-test key must not leave an orphan PENDING order.
+    const stripe = getStripe();
+    let order: { id: string } | undefined;
+    for (let attempt = 0; !order; attempt++) {
+      try {
+        order = await db.order.create({
+          data: {
+            number: makeOrderNumber(new Date(), Math.random), subtotalCents, totalCents,
+            items: { create: check.lines.map((l) => ({ variantId: l.variantId, productName: l.productName, size: l.size, color: l.color, unitPriceCents: l.unitPriceCents, quantity: l.quantity })) },
+          },
+        });
+      } catch (e) {
+        // Unique order number clash: try again with a new random part.
+        if (attempt < 3 && (e as { code?: string }).code === "P2002") continue;
+        throw e;
+      }
+    }
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      client_reference_id: order.id,
+      metadata: { orderId: order.id },
+      line_items: check.lines.map((l) => ({
+        quantity: l.quantity,
+        price_data: { currency: "usd", unit_amount: l.unitPriceCents, product_data: { name: `${l.productName} (${l.color} / ${l.size})` } },
+      })),
+      shipping_address_collection: { allowed_countries: ["US", "CA", "GB", "AU", "IN"] },
+      success_url: `${site.url}/order/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${site.url}/cart`,
+    });
+    await db.order.update({ where: { id: order.id }, data: { stripeSessionId: session.id } });
+    if (!session.url) return { error: "Payment could not start, please try again." };
+    return { url: session.url };
+  } catch (e) {
+    console.error("startCheckout failed", e);
+    return { error: "Payment could not start, please try again." };
+  }
 }

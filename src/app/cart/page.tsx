@@ -1,4 +1,5 @@
 "use client";
+import { CheckoutButton } from "@/components/checkout-button";
 import { CartLines, useCartDetails } from "@/components/cart-lines";
 import { formatCents, orderTotals } from "@/lib/money";
 
@@ -15,7 +16,7 @@ export default function CartPage() {
         <aside className="h-fit rounded-lg border border-neutral-200 p-6">
           <p className="flex justify-between font-semibold"><span>Subtotal</span><span>{formatCents(subtotalCents)}</span></p>
           <p className="mt-1 text-sm text-neutral-600">Shipping is free in this demo.</p>
-          <div id="checkout-slot" className="mt-6" />
+          <div className="mt-6"><CheckoutButton disabled={problems.length > 0} /></div>
         </aside>
       )}
     </div>
