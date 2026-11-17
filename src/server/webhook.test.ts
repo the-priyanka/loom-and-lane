@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { handleStripeWebhook } from "./webhook";
+import { handleStripeWebhook, paidInfoFrom } from "./webhook";
 
 const secret = "whsec_test_secret";
 const stripe = new Stripe("sk_test_dummy");
@@ -45,5 +45,25 @@ describe("handleStripeWebhook", () => {
   it("returns 500 when the database fails so Stripe retries", async () => {
     const r = await handleStripeWebhook(completed, sign(completed), { constructEvent: construct, fulfil: async () => { throw new Error("db down"); } });
     expect(r.status).toBe(500);
+  });
+});
+
+describe("paidInfoFrom", () => {
+  it("reads the legacy shipping_details field when collected_information has none", () => {
+    // Older Stripe API versions put the address at the top level of the session.
+    const legacy = {
+      id: "cs_old", object: "checkout.session", customer_details: { email: "old@b.test", name: "Card Name" }, collected_information: null,
+      shipping_details: { name: "Ship Name", address: { line1: "2 Rd", line2: "Apt 1", city: "Y", state: "CA", postal_code: "9", country: "US" } },
+    } as unknown as Stripe.Checkout.Session;
+    expect(paidInfoFrom(legacy)).toEqual({ email: "old@b.test", name: "Ship Name", address: { line1: "2 Rd", line2: "Apt 1", city: "Y", state: "CA", postalCode: "9", country: "US" } });
+  });
+  it("prefers collected_information when both are present", () => {
+    const both = {
+      id: "cs_new", object: "checkout.session", customer_details: { email: "n@b.test", name: null },
+      collected_information: { shipping_details: { name: "New", address: { line1: "N", line2: null, city: null, state: null, postal_code: null, country: "GB" } } },
+      shipping_details: { name: "Old", address: { line1: "O", line2: null, city: null, state: null, postal_code: null, country: "US" } },
+    } as unknown as Stripe.Checkout.Session;
+    expect(paidInfoFrom(both).name).toBe("New");
+    expect(paidInfoFrom(both).address.country).toBe("GB");
   });
 });

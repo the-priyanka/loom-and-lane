@@ -4,8 +4,13 @@ import type { PaidInfo } from "@/server/fulfill";
 
 type Deps = { constructEvent(body: string, sig: string): Stripe.Event; fulfil(sessionId: string, info: PaidInfo): Promise<string> };
 
+type ShippingDetails = Stripe.Checkout.Session.CollectedInformation.ShippingDetails;
+
 export function paidInfoFrom(s: Stripe.Checkout.Session): PaidInfo {
-  const ship = s.collected_information?.shipping_details;
+  // Newer API versions put the address in collected_information; older ones used a top-level
+  // shipping_details field (no longer in the SDK types), so read it only if it is there.
+  const legacy = "shipping_details" in s ? (s as { shipping_details?: ShippingDetails | null }).shipping_details : null;
+  const ship = s.collected_information?.shipping_details ?? legacy ?? null;
   const a = ship?.address;
   return {
     email: s.customer_details?.email ?? null,

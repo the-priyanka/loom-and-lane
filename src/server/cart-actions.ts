@@ -5,7 +5,9 @@ import { db } from "@/server/db";
 import { orderTotals } from "@/lib/money";
 import { makeOrderNumber } from "@/server/order-number";
 import { getStripe } from "@/server/stripe";
-import { site } from "@/lib/site";
+import { checkoutUrlProblem, site } from "@/lib/site";
+
+const START_FAILED = "Payment could not start, please try again.";
 
 export async function getCartDetails(lines: CartLine[]): Promise<{ details: CartDetail[]; problems: CartProblem[] }> {
   // The body comes from the browser, so it may not even be an array: check the shape before reading it.
@@ -27,6 +29,11 @@ export async function startCheckout(lines: CartLine[]): Promise<{ url: string } 
   const check = await validateCart(lines, loadVariants);
   if (!check.ok) return { problems: check.problems };
   const { subtotalCents, totalCents } = orderTotals(check.lines);
+  const urlProblem = checkoutUrlProblem(site.url, process.env.NODE_ENV);
+  if (urlProblem) {
+    console.error(`startCheckout refused: ${urlProblem}`);
+    return { error: START_FAILED };
+  }
   try {
     // Create the Stripe client first: a missing or non-test key must not leave an orphan PENDING order.
     const stripe = getStripe();
@@ -47,6 +54,9 @@ export async function startCheckout(lines: CartLine[]): Promise<{ url: string } 
     }
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
+      // Card only. Stripe 23 (API "endive") removed payment_method_types from session create;
+      // allowed_payment_method_types is its replacement and filters the offered methods down to card.
+      allowed_payment_method_types: ["card"],
       client_reference_id: order.id,
       metadata: { orderId: order.id },
       line_items: check.lines.map((l) => ({
@@ -58,10 +68,10 @@ export async function startCheckout(lines: CartLine[]): Promise<{ url: string } 
       cancel_url: `${site.url}/cart`,
     });
     await db.order.update({ where: { id: order.id }, data: { stripeSessionId: session.id } });
-    if (!session.url) return { error: "Payment could not start, please try again." };
+    if (!session.url) return { error: START_FAILED };
     return { url: session.url };
   } catch (e) {
     console.error("startCheckout failed", e);
-    return { error: "Payment could not start, please try again." };
+    return { error: START_FAILED };
   }
 }
