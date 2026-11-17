@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PHOTOS } from "./seed-photos";
+import { demoStockBySku } from "../src/lib/demo-stock";
 
 config({ path: ".env.local" });
 
@@ -39,8 +40,10 @@ const PRODUCTS: Seed[] = [
   { slug: "leather-belt", name: "Leather Belt", category: "accessories", price: 2900, description: "Full-grain leather belt with a brass buckle.", sizes: ["S", "M", "L"], colors: ["Brown", "Black"] },
 ];
 
-// Fixed pattern so the demo always has a few low-stock and sold-out variants.
-const stockFor = (i: number) => [12, 5, 2, 0, 8, 1][i % 6];
+const skuFor = (slug: string, color: string, size: string) => `${slug}-${color}-${size}`.toLowerCase().replace(/\s+/g, "-");
+
+// Same stock plan the daily reset route uses (src/lib/demo-stock.ts), so a reset matches a fresh seed.
+const STOCK = demoStockBySku(PRODUCTS.flatMap((p) => p.sizes.flatMap((size) => p.colors.map((color) => skuFor(p.slug, color, size)))));
 
 async function main() {
   const categories = {
@@ -49,7 +52,6 @@ async function main() {
     accessories: await db.category.upsert({ where: { slug: "accessories" }, update: {}, create: { name: "Accessories", slug: "accessories" } }),
   };
 
-  let n = 0;
   for (const p of PRODUCTS) {
     if (await db.product.findUnique({ where: { slug: p.slug } })) continue;
     const photos = PHOTOS[p.slug] ?? [];
@@ -60,10 +62,7 @@ async function main() {
         images: { create: photos.map((url, position) => ({ url, alt: p.name, position })) },
         variants: {
           create: p.sizes.flatMap((size) =>
-            p.colors.map((color) => ({
-              size, color, stock: stockFor(n++),
-              sku: `${p.slug}-${color}-${size}`.toLowerCase().replace(/\s+/g, "-"),
-            })),
+            p.colors.map((color) => ({ size, color, stock: STOCK.get(skuFor(p.slug, color, size)) ?? 0, sku: skuFor(p.slug, color, size) })),
           ),
         },
       },
