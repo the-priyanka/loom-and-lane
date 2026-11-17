@@ -10,5 +10,11 @@ async function Form() {
 }
 
 export default function NewProduct() {
-  return <><h1 className="mb-6 text-2xl font-bold">New product</h1><Suspense fallback={<p>Loading...</p>}><Form /></Suspense></>;
+  return (
+    <>
+      <h1 className="text-2xl font-bold">New product</h1>
+      <p className="mb-6 mt-1 text-sm text-neutral-600">New products start hidden. Add photos and sizes on the next page, then click Show in shop.</p>
+      <Suspense fallback={<p>Loading...</p>}><Form /></Suspense>
+    </>
+  );
 }

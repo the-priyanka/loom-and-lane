@@ -42,7 +42,9 @@ export async function saveProduct(_prev: string | null, form: FormData): Promise
   const data = { ...rest, priceCents: Math.round(price * 100) };
   let savedId: string;
   try {
-    const p = id ? await db.product.update({ where: { id }, data }) : await db.product.create({ data });
+    // A new product starts hidden, so a half-made one (no photos or sizes yet) never shows in the shop.
+    // The owner turns it on with "Show in shop" on the edit page. Editing never changes visibility.
+    const p = id ? await db.product.update({ where: { id }, data }) : await db.product.create({ data: { ...data, isActive: false } });
     savedId = p.id;
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") return "That slug is already used by another product.";
