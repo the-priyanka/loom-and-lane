@@ -1,0 +1,84 @@
+// Seeds categories, 16 products with size/color variants, and the admin user.
+// Run: npm run db:seed. Refuses a non-local DATABASE_URL unless ALLOW_REMOTE_SEED=1.
+import { config } from "dotenv";
+import bcrypt from "bcryptjs";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../src/generated/prisma/client";
+import { PHOTOS } from "./seed-photos";
+
+config({ path: ".env.local" });
+
+const url = process.env.DATABASE_URL ?? "";
+const isLocal = /@?(localhost|127\.0\.0\.1)[:/]/.test(url);
+if (!isLocal && process.env.ALLOW_REMOTE_SEED !== "1") {
+  throw new Error("Refusing to seed a non-local database. Set ALLOW_REMOTE_SEED=1 to seed production.");
+}
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+
+type Seed = {
+  slug: string; name: string; category: "men" | "women" | "accessories";
+  price: number; description: string; sizes: string[]; colors: string[];
+};
+
+const PRODUCTS: Seed[] = [
+  { slug: "oxford-shirt", name: "Oxford Shirt", category: "men", price: 3900, description: "Soft cotton oxford with a button-down collar. Regular fit.", sizes: ["S", "M", "L", "XL"], colors: ["White", "Blue"] },
+  { slug: "linen-shirt", name: "Linen Shirt", category: "men", price: 4500, description: "Breathable linen for hot days. Relaxed fit.", sizes: ["S", "M", "L", "XL"], colors: ["Beige", "Olive"] },
+  { slug: "crew-tee", name: "Everyday Crew Tee", category: "men", price: 1900, description: "Heavyweight cotton tee that keeps its shape.", sizes: ["S", "M", "L", "XL"], colors: ["Black", "White", "Grey"] },
+  { slug: "denim-jacket", name: "Denim Jacket", category: "men", price: 7900, description: "Classic trucker jacket in mid-wash denim.", sizes: ["M", "L", "XL"], colors: ["Blue"] },
+  { slug: "chino-trousers", name: "Slim Chinos", category: "men", price: 4900, description: "Stretch cotton chinos with a slim leg.", sizes: ["30", "32", "34", "36"], colors: ["Khaki", "Navy"] },
+  { slug: "hoodie", name: "Fleece Hoodie", category: "men", price: 5500, description: "Brushed fleece hoodie with a kangaroo pocket.", sizes: ["S", "M", "L", "XL"], colors: ["Grey", "Black"] },
+  { slug: "wrap-dress", name: "Wrap Dress", category: "women", price: 6500, description: "Flowing midi wrap dress with a tie waist.", sizes: ["XS", "S", "M", "L"], colors: ["Red", "Black"] },
+  { slug: "summer-dress", name: "Summer Dress", category: "women", price: 5200, description: "Light cotton dress with a square neck.", sizes: ["XS", "S", "M", "L"], colors: ["Yellow", "White"] },
+  { slug: "knit-sweater", name: "Knit Sweater", category: "women", price: 5900, description: "Chunky knit sweater, warm without the weight.", sizes: ["S", "M", "L"], colors: ["Cream", "Brown"] },
+  { slug: "high-waist-jeans", name: "High-Waist Jeans", category: "women", price: 6200, description: "Straight-leg jeans with a high rise.", sizes: ["26", "28", "30", "32"], colors: ["Blue", "Black"] },
+  { slug: "silk-blouse", name: "Satin Blouse", category: "women", price: 4800, description: "Satin blouse with a relaxed drape.", sizes: ["XS", "S", "M", "L"], colors: ["Ivory", "Green"] },
+  { slug: "trench-coat", name: "Trench Coat", category: "women", price: 11900, description: "Belted trench in water-resistant cotton.", sizes: ["S", "M", "L"], colors: ["Beige"] },
+  { slug: "canvas-tote", name: "Canvas Tote", category: "accessories", price: 2500, description: "Sturdy canvas tote with an inside pocket.", sizes: ["One size"], colors: ["Natural", "Black"] },
+  { slug: "baseball-cap", name: "Baseball Cap", category: "accessories", price: 1800, description: "Washed cotton cap with an adjustable strap.", sizes: ["One size"], colors: ["Navy", "Beige"] },
+  { slug: "wool-scarf", name: "Wool Scarf", category: "accessories", price: 3200, description: "Soft wool scarf, long enough to wrap twice.", sizes: ["One size"], colors: ["Grey", "Red"] },
+  { slug: "leather-belt", name: "Leather Belt", category: "accessories", price: 2900, description: "Full-grain leather belt with a brass buckle.", sizes: ["S", "M", "L"], colors: ["Brown", "Black"] },
+];
+
+// Fixed pattern so the demo always has a few low-stock and sold-out variants.
+const stockFor = (i: number) => [12, 5, 2, 0, 8, 1][i % 6];
+
+async function main() {
+  const categories = {
+    men: await db.category.upsert({ where: { slug: "men" }, update: {}, create: { name: "Men", slug: "men" } }),
+    women: await db.category.upsert({ where: { slug: "women" }, update: {}, create: { name: "Women", slug: "women" } }),
+    accessories: await db.category.upsert({ where: { slug: "accessories" }, update: {}, create: { name: "Accessories", slug: "accessories" } }),
+  };
+
+  let n = 0;
+  for (const p of PRODUCTS) {
+    if (await db.product.findUnique({ where: { slug: p.slug } })) continue;
+    const photos = PHOTOS[p.slug] ?? [];
+    await db.product.create({
+      data: {
+        slug: p.slug, name: p.name, description: p.description, priceCents: p.price,
+        categoryId: categories[p.category].id,
+        images: { create: photos.map((url, position) => ({ url, alt: p.name, position })) },
+        variants: {
+          create: p.sizes.flatMap((size) =>
+            p.colors.map((color) => ({
+              size, color, stock: stockFor(n++),
+              sku: `${p.slug}-${color}-${size}`.toLowerCase().replace(/\s+/g, "-"),
+            })),
+          ),
+        },
+      },
+    });
+  }
+
+  const email = (process.env.ADMIN_EMAIL ?? "").toLowerCase();
+  const password = process.env.ADMIN_PASSWORD ?? "";
+  if (!email || password.length < 10) throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD (10+ chars) in .env.local");
+  await db.user.upsert({
+    where: { email },
+    update: {},
+    create: { email, passwordHash: await bcrypt.hash(password, 10), role: "ADMIN" },
+  });
+  console.log("Seed done:", PRODUCTS.length, "products, admin", email);
+}
+
+main().finally(() => db.$disconnect());
