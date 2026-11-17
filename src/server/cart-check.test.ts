@@ -31,4 +31,19 @@ describe("validateCart", () => {
     expect((await validateCart([], loader([]))).ok).toBe(false);
     expect((await validateCart([{ variantId: "v1", quantity: 0 }], loader([v()]))).ok).toBe(false);
   });
+  it("sums duplicate lines before the stock check", async () => {
+    const dup = [{ variantId: "v1", quantity: 3 }, { variantId: "v1", quantity: 3 }];
+    const r = await validateCart(dup, loader([v({ stock: 5 })]));
+    expect(r).toEqual({ ok: false, problems: [{ variantId: "v1", message: "Tee (Black / M): only 5 left.", maxQuantity: 5 }] });
+  });
+  it("merges duplicate lines within stock into one priced line", async () => {
+    const dup = [{ variantId: "v1", quantity: 2 }, { variantId: "v1", quantity: 3 }];
+    const r = await validateCart(dup, loader([v({ stock: 5 })]));
+    expect(r).toEqual({ ok: true, lines: [{ variantId: "v1", productName: "Tee", size: "M", color: "Black", unitPriceCents: 1900, quantity: 5 }] });
+  });
+  it("rejects quantity 21 and 51 lines", async () => {
+    expect((await validateCart([{ variantId: "v1", quantity: 21 }], loader([v()]))).ok).toBe(false);
+    const many = Array.from({ length: 51 }, (_, i) => ({ variantId: `v${i}`, quantity: 1 }));
+    expect((await validateCart(many, loader([v()]))).ok).toBe(false);
+  });
 });

@@ -11,19 +11,30 @@ export type PricedLine = { variantId: string; productName: string; size: string;
 
 const linesSchema = z.array(z.object({ variantId: z.string().min(1), quantity: z.number().int().min(1).max(20) })).min(1).max(50);
 
+const INVALID: CartProblem = { variantId: "", message: "Your cart is empty or has an invalid quantity.", maxQuantity: 0 };
+
+/** Same rules as validateCart: 1..50 lines, integer quantity 1..20. Returns merged lines (duplicates summed). */
+export function parseLines(lines: CartLine[]): { ok: true; lines: CartLine[] } | { ok: false; problems: CartProblem[] } {
+  const parsed = linesSchema.safeParse(lines);
+  if (!parsed.success) return { ok: false, problems: [INVALID] };
+  const sums = new Map<string, number>();
+  for (const l of parsed.data) sums.set(l.variantId, (sums.get(l.variantId) ?? 0) + l.quantity);
+  return { ok: true, lines: [...sums].map(([variantId, quantity]) => ({ variantId, quantity })) };
+}
+
 export async function validateCart(
   lines: CartLine[],
   loadVariants: (ids: string[]) => Promise<VariantRecord[]>,
 ): Promise<{ ok: true; lines: PricedLine[] } | { ok: false; problems: CartProblem[] }> {
-  const parsed = linesSchema.safeParse(lines);
-  if (!parsed.success) return { ok: false, problems: [{ variantId: "", message: "Your cart is empty or has an invalid quantity.", maxQuantity: 0 }] };
+  const parsed = parseLines(lines);
+  if (!parsed.ok) return parsed;
 
-  const rows = await loadVariants(parsed.data.map((l) => l.variantId));
+  const rows = await loadVariants(parsed.lines.map((l) => l.variantId));
   const byId = new Map(rows.map((r) => [r.id, r]));
   const problems: CartProblem[] = [];
   const priced: PricedLine[] = [];
 
-  for (const line of parsed.data) {
+  for (const line of parsed.lines) {
     const row = byId.get(line.variantId);
     if (!row || !row.product.isActive) {
       problems.push({ variantId: line.variantId, message: "This item is no longer available.", maxQuantity: 0 });

@@ -9,17 +9,41 @@ import { getCartDetails } from "@/server/cart-actions";
 
 export function useCartDetails() {
   const { lines } = useCart();
-  const [data, setData] = useState<{ details: CartDetail[]; problems: CartProblem[] }>({ details: [], problems: [] });
+  const [data, setData] = useState<{ forLines: unknown; details: CartDetail[]; problems: CartProblem[] }>({ forLines: null, details: [], problems: [] });
   const [pending, start] = useTransition();
-  useEffect(() => { start(async () => setData(await getCartDetails(lines))); }, [lines]);
-  return { ...data, pending };
+  useEffect(() => {
+    if (lines.length === 0) return;
+    start(async () => { const r = await getCartDetails(lines); setData({ forLines: lines, ...r }); });
+  }, [lines]);
+  // An empty browser cart is empty right away; otherwise we are loading until the server answered for these lines.
+  if (lines.length === 0) return { details: [], problems: [], pending: false, loading: false };
+  return { details: data.details, problems: data.problems, pending, loading: data.forLines !== lines && data.details.length === 0 && data.problems.length === 0 };
 }
 
-export function CartLines({ details, problems }: { details: CartDetail[]; problems: CartProblem[] }) {
-  const { setQuantity, remove } = useCart();
-  if (details.length === 0) return <p className="text-neutral-600">Your cart is empty.</p>;
+export function CartLines({ details, problems, loading = false }: { details: CartDetail[]; problems: CartProblem[]; loading?: boolean }) {
+  const { setQuantity, remove, clear } = useCart();
+  const shown = new Set(details.map((d) => d.variantId));
+  const orphans = problems.filter((p) => !shown.has(p.variantId));
+  const banners = orphans.length > 0 && (
+    <ul className="mb-4 space-y-2" role="alert">
+      {orphans.map((p, i) => (
+        <li key={`${p.variantId}-${i}`} className="flex items-center justify-between gap-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <span>{p.message}</span>
+          {p.variantId
+            ? <button onClick={() => remove(p.variantId)} className="underline">Remove</button>
+            : <button onClick={() => clear()} className="underline">Clear cart</button>}
+        </li>
+      ))}
+    </ul>
+  );
+  if (details.length === 0) {
+    if (loading) return <p className="text-neutral-600">Loading cart...</p>;
+    return <>{banners}{orphans.length === 0 && <p className="text-neutral-600">Your cart is empty.</p>}</>;
+  }
   const problemFor = (id: string) => problems.find((p) => p.variantId === id);
   return (
+    <>
+    {banners}
     <ul className="divide-y divide-neutral-200">
       {details.map((d) => (
         <li key={d.variantId} className="flex gap-4 py-4">
@@ -41,5 +65,6 @@ export function CartLines({ details, problems }: { details: CartDetail[]; proble
         </li>
       ))}
     </ul>
+    </>
   );
 }
