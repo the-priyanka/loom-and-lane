@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { OrderStatusForm } from "@/components/admin/order-status-form";
 import { formatCents, lineTotalCents } from "@/lib/money";
 import { db } from "@/server/db";
+import { verifyAdmin } from "@/server/admin-session";
 
 async function Detail({ params }: { params: Promise<{ id: string }> }) {
+  await verifyAdmin();
   const { id } = await params;
   const o = await db.order.findUnique({ where: { id }, include: { items: true } });
   if (!o) notFound();

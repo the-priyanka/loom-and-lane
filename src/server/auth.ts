@@ -9,6 +9,9 @@ declare module "next-auth" {
   interface Session { user: { id: string; role: string; email?: string | null } }
 }
 
+// Compared against when the email is unknown, so timing does not reveal which emails exist.
+const DUMMY_HASH = "$2b$10$DUY55MDzTvk509tbm1Y9xufCRrabXrPdedHUfThirwhGYvzNgvcpK";
+
 const schema = z.object({ email: z.string().email(), password: z.string().min(1) });
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -21,7 +24,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const parsed = schema.safeParse(raw);
         if (!parsed.success) return null;
         const user = await db.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
-        if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) return null;
+        const hash = user?.passwordHash ?? DUMMY_HASH;
+        const matches = await bcrypt.compare(parsed.data.password, hash);
+        if (!user || !matches) return null;
         return { id: user.id, email: user.email, role: user.role };
       },
     }),

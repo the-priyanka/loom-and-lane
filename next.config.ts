@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
     ],
   },
   partialPrefetching: true,
+  experimental: {
+    // Default is 1 MB; the photo rule allows 5 MB plus multipart overhead.
+    serverActions: { bodySizeLimit: "6mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

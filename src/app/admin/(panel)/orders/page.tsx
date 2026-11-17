@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
 import { db } from "@/server/db";
+import { verifyAdmin } from "@/server/admin-session";
 
 async function List({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
+  await verifyAdmin();
   const { filter } = await searchParams;
   const where = filter === "attention" ? { needsAttention: true } : filter === "pending" ? { status: "PENDING" as const } : { status: { not: "PENDING" as const } };
   const orders = await db.order.findMany({ where, orderBy: { createdAt: "desc" }, take: 100 });

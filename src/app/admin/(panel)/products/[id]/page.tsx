@@ -4,9 +4,11 @@ import { ImageManager } from "@/components/admin/image-manager";
 import { ProductForm } from "@/components/admin/product-form";
 import { VariantTable } from "@/components/admin/variant-table";
 import { db } from "@/server/db";
+import { verifyAdmin } from "@/server/admin-session";
 import { setProductActive } from "@/server/admin-actions";
 
 async function Edit({ params }: { params: Promise<{ id: string }> }) {
+  await verifyAdmin();
   const { id } = await params;
   const [p, categories] = await Promise.all([
     db.product.findUnique({ where: { id }, include: { images: { orderBy: { position: "asc" } }, variants: { orderBy: [{ color: "asc" }, { size: "asc" }] } } }),

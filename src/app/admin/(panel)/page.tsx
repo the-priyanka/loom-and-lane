@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import { formatCents } from "@/lib/money";
 import { db } from "@/server/db";
+import { verifyAdmin } from "@/server/admin-session";
 
 async function Stats() {
+  await verifyAdmin();
   const paidStatuses = ["PAID", "SHIPPED", "DELIVERED"] as const;
   const [count, revenue, attention, lowStock] = await Promise.all([
     db.order.count({ where: { status: { in: [...paidStatuses] } } }),

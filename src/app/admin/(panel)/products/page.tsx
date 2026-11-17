@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { formatCents } from "@/lib/money";
 import { db } from "@/server/db";
+import { verifyAdmin } from "@/server/admin-session";
 
 async function List() {
+  await verifyAdmin();
   const products = await db.product.findMany({ orderBy: { createdAt: "desc" }, include: { category: true, variants: { select: { stock: true } } } });
   return (
     <table className="w-full text-left text-sm">

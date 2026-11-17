@@ -72,7 +72,8 @@ export async function setVariantStock(variantId: string, stock: number) {
 export async function addVariant(productId: string, size: string, color: string, stock: number): Promise<string | null> {
   await admin();
   const s = size.trim(), c = color.trim();
-  if (!s || !c || !Number.isInteger(stock) || stock < 0) return "Size, color and stock (0 or more) are required.";
+  if (!s || !c || !Number.isInteger(stock) || stock < 0 || stock > 9999) return "Size, color and stock (0 to 9999) are required.";
+  if (s.length > 30 || c.length > 30) return "Size and color must be 30 characters or fewer.";
   const product = await db.product.findUniqueOrThrow({ where: { id: productId }, select: { slug: true } });
   try {
     await db.variant.create({ data: { productId, size: s, color: c, stock, sku: `${product.slug}-${c}-${s}`.toLowerCase().replace(/\s+/g, "-") } });
@@ -98,9 +99,10 @@ export async function uploadProductImage(productId: string, _prev: string | null
     const msg = e instanceof Error ? e.message : "";
     return msg === "Supabase Storage is not configured" ? "Supabase Storage is not configured, so photos cannot be uploaded yet." : "Upload failed. Please try again.";
   }
-  const count = await db.productImage.count({ where: { productId } });
+  const last = await db.productImage.aggregate({ where: { productId }, _max: { position: true } });
+  const position = (last._max.position ?? -1) + 1;
   const product = await db.product.findUniqueOrThrow({ where: { id: productId }, select: { name: true } });
-  await db.productImage.create({ data: { productId, url, alt: product.name, position: count } });
+  await db.productImage.create({ data: { productId, url, alt: product.name, position } });
   revalidatePath(`/admin/products/${productId}`);
   return null;
 }
@@ -108,6 +110,8 @@ export async function uploadProductImage(productId: string, _prev: string | null
 export async function deleteProductImage(imageId: string) {
   await admin();
   const img = await db.productImage.delete({ where: { id: imageId } });
+  const rest = await db.productImage.findMany({ where: { productId: img.productId }, orderBy: { position: "asc" }, select: { id: true } });
+  await db.$transaction(rest.map((x, position) => db.productImage.update({ where: { id: x.id }, data: { position } })));
   revalidatePath(`/admin/products/${img.productId}`);
 }
 
@@ -128,7 +132,9 @@ export async function advanceOrderStatus(orderId: string) {
   const order = await db.order.findUniqueOrThrow({ where: { id: orderId }, select: { status: true } });
   const next = nextStatus(order.status);
   if (!next) throw new Error("This order cannot move forward");
-  await db.order.update({ where: { id: orderId }, data: { status: next } });
+  // Conditional write: if another click already moved it, nothing changes here.
+  const res = await db.order.updateMany({ where: { id: orderId, status: order.status }, data: { status: next } });
+  if (res.count !== 1) throw new Error("This order was already updated");
   revalidatePath(`/admin/orders/${orderId}`);
   revalidatePath("/admin/orders");
 }
