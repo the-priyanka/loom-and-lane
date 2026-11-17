@@ -8,7 +8,8 @@ import { getStripe } from "@/server/stripe";
 import { site } from "@/lib/site";
 
 export async function getCartDetails(lines: CartLine[]): Promise<{ details: CartDetail[]; problems: CartProblem[] }> {
-  if (lines.length === 0) return { details: [], problems: [] };
+  // The body comes from the browser, so it may not even be an array: check the shape before reading it.
+  if (Array.isArray(lines) && lines.length === 0) return { details: [], problems: [] };
   const parsed = parseLines(lines);
   if (!parsed.ok) return { details: [], problems: parsed.problems };
   const rows = await loadVariants(parsed.lines.map((l) => l.variantId));

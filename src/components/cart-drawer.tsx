@@ -7,7 +7,7 @@ import { formatCents, orderTotals } from "@/lib/money";
 
 export function CartDrawer() {
   const { open, setOpen } = useCart();
-  const { details, problems, loading } = useCartDetails();
+  const { details, problems, loading, failed, pending, refresh } = useCartDetails();
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -31,8 +31,8 @@ export function CartDrawer() {
           <h2 className="text-lg font-bold">Your cart</h2>
           <button ref={closeRef} onClick={() => setOpen(false)} aria-label="Close cart">Close</button>
         </div>
-        <div className="mt-4 flex-1 overflow-y-auto"><CartLines details={details} problems={problems} loading={loading} /></div>
-        {details.length > 0 && (
+        <div className="mt-4 flex-1 overflow-y-auto"><CartLines details={details} problems={problems} loading={loading} failed={failed} retrying={pending} onRetry={refresh} /></div>
+        {details.length > 0 && !failed && (
           <div className="border-t border-neutral-200 pt-4">
             <p className="flex justify-between font-semibold"><span>Subtotal</span><span>{formatCents(subtotalCents)}</span></p>
             <Link href="/cart" onClick={() => setOpen(false)} className="mt-4 block rounded-md bg-neutral-900 py-3 text-center font-semibold text-white">View cart and check out</Link>
