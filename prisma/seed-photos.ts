@@ -12,10 +12,10 @@ export const PHOTOS: Record<string, string[]> = {
   "summer-dress": [u("1609695813802-3c443be34359")],
   "knit-sweater": [u("1773747310662-e7cc9e681226")],
   "high-waist-jeans": [u("1475178626620-a4d074967452")],
-  "silk-blouse": [u("1704775983658-2773a9c0cce2")],
+  "satin-blouse": [u("1704775983658-2773a9c0cce2")],
   "trench-coat": [u("1676716105765-e19fe6a01851")],
-  "canvas-tote": [u("1544816155-12df9643f363")],
-  "baseball-cap": [u("1588850561407-ed78c282e89b")],
+  "everyday-tote": [u("1544816155-12df9643f363")],
+  "trucker-cap": [u("1588850561407-ed78c282e89b")],
   "wool-scarf": [u("1609803384069-19f3e5a70e75")],
   "leather-belt": [u("1624222247344-550fb60583dc"), u("1664286074176-5206ee5dc878")],
 };
