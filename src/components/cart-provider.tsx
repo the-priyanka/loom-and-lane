@@ -1,10 +1,8 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import type { CartLine } from "@/lib/cart-types";
+import { addLine, createCartStore, removeLine, setLineQuantity } from "@/lib/cart-store";
 
-const KEY = "cart:v1";
-const MAX_QTY = 20; // same cap the server enforces
-const clamp = (n: number) => Math.min(MAX_QTY, n);
 type Ctx = {
   lines: CartLine[]; count: number; open: boolean; setOpen(v: boolean): void;
   add(variantId: string, quantity: number): void; setQuantity(variantId: string, quantity: number): void;
@@ -12,37 +10,24 @@ type Ctx = {
 };
 const CartContext = createContext<Ctx | null>(null);
 
-function read(): CartLine[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    if (!Array.isArray(raw)) return [];
-    return raw
-      .filter((l) => typeof l?.variantId === "string" && l.variantId !== "" && Number.isInteger(l?.quantity) && l.quantity > 0)
-      .slice(0, 50) // same line cap the server enforces
-      .map((l) => ({ variantId: l.variantId, quantity: clamp(l.quantity) }));
-  } catch { return []; }
-}
+// One store per browser tab, outside React. The server (and the first hydration pass) sees an empty cart.
+const store = createCartStore(() => (typeof window === "undefined" ? undefined : window.localStorage));
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [lines, setLines] = useState<CartLine[]>([]);
+  const lines = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
   const [open, setOpen] = useState(false);
-  useEffect(() => { setLines(read()); }, []);
-  const save = useCallback((next: CartLine[]) => {
-    setLines(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode: cart lives in memory only */ }
-  }, []);
   const value = useMemo<Ctx>(() => ({
     lines, open, setOpen,
     count: lines.reduce((n, l) => n + l.quantity, 0),
+    // Each change starts from the stored cart, so two quick clicks never overwrite each other.
     add: (variantId, quantity) => {
-      const found = lines.find((l) => l.variantId === variantId);
-      save(found ? lines.map((l) => (l.variantId === variantId ? { ...l, quantity: clamp(l.quantity + quantity) } : l)) : [...lines, { variantId, quantity: clamp(quantity) }]);
+      store.update((current) => addLine(current, variantId, quantity));
       setOpen(true);
     },
-    setQuantity: (variantId, quantity) => save(quantity < 1 ? lines.filter((l) => l.variantId !== variantId) : lines.map((l) => (l.variantId === variantId ? { ...l, quantity: clamp(quantity) } : l))),
-    remove: (variantId) => save(lines.filter((l) => l.variantId !== variantId)),
-    clear: () => save([]),
-  }), [lines, open, save]);
+    setQuantity: (variantId, quantity) => store.update((current) => setLineQuantity(current, variantId, quantity)),
+    remove: (variantId) => store.update((current) => removeLine(current, variantId)),
+    clear: () => store.update(() => []),
+  }), [lines, open]);
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
