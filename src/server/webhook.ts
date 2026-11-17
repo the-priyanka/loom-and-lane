@@ -1,0 +1,34 @@
+import "server-only";
+import type Stripe from "stripe";
+import type { PaidInfo } from "@/server/fulfill";
+
+type Deps = { constructEvent(body: string, sig: string): Stripe.Event; fulfil(sessionId: string, info: PaidInfo): Promise<string> };
+
+export function paidInfoFrom(s: Stripe.Checkout.Session): PaidInfo {
+  const ship = s.collected_information?.shipping_details;
+  const a = ship?.address;
+  return {
+    email: s.customer_details?.email ?? null,
+    name: ship?.name ?? s.customer_details?.name ?? null,
+    address: { line1: a?.line1 ?? null, line2: a?.line2 ?? null, city: a?.city ?? null, state: a?.state ?? null, postalCode: a?.postal_code ?? null, country: a?.country ?? null },
+  };
+}
+
+export async function handleStripeWebhook(rawBody: string, signature: string | null, deps: Deps): Promise<{ status: number; body: string }> {
+  if (!signature) return { status: 400, body: "Missing signature" };
+  let event: Stripe.Event;
+  try {
+    event = deps.constructEvent(rawBody, signature);
+  } catch {
+    return { status: 400, body: "Bad signature" };
+  }
+  if (event.type !== "checkout.session.completed") return { status: 200, body: "Ignored" };
+  const session = event.data.object as Stripe.Checkout.Session;
+  try {
+    const result = await deps.fulfil(session.id, paidInfoFrom(session));
+    return { status: 200, body: result };
+  } catch (e) {
+    console.error("Webhook fulfilment failed", e);
+    return { status: 500, body: "Retry later" };
+  }
+}
