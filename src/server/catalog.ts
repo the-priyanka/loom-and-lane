@@ -20,11 +20,34 @@ const asList = (v: string | string[] | undefined) =>
 
 const asOne = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-// "20" -> 2000. Anything that is not a non-negative number is ignored.
+// Plain dollars and cents only: "20", "24.99". Exponents, hex, signs, spaces and
+// more than two decimals are ignored, and so is anything over 100000 dollars,
+// so the cents value always fits in a Postgres Int (max about 2.1 billion).
+const PLAIN_PRICE = /^\d+(\.\d{1,2})?$/;
+const MAX_PRICE_DOLLARS = 100_000;
+
 function dollarsToCents(v: string | undefined): number | undefined {
-  if (!v) return undefined;
+  if (!v || !PLAIN_PRICE.test(v)) return undefined;
   const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : undefined;
+  return n <= MAX_PRICE_DOLLARS ? Math.round(n * 100) : undefined;
+}
+
+const LETTER_SIZES = ["XS", "S", "M", "L", "XL"];
+
+// Size checkboxes in shopping order: XS..XL, One size, numbers ascending, then the rest A-Z.
+export function sortSizes(sizes: string[]): string[] {
+  const rank = (s: string): [number, number, string] => {
+    const letter = LETTER_SIZES.indexOf(s);
+    if (letter >= 0) return [0, letter, ""];
+    if (s === "One size") return [1, 0, ""];
+    if (/^\d+$/.test(s)) return [2, Number(s), ""];
+    return [3, 0, s];
+  };
+  return [...sizes].sort((a, b) => {
+    const [ga, na, sa] = rank(a);
+    const [gb, nb, sb] = rank(b);
+    return ga - gb || na - nb || sa.localeCompare(sb);
+  });
 }
 
 export function parseShopFilters(sp: SearchParams): ShopFilters {
@@ -72,9 +95,12 @@ export function productWhere(f: ShopFilters): Prisma.ProductWhereInput {
   return where;
 }
 
-export function productOrderBy(sort: ShopSort): Prisma.ProductOrderByWithRelationInput {
-  if (sort === "price-asc") return { priceCents: "asc" };
-  if (sort === "price-desc") return { priceCents: "desc" };
+// Price sorts add id as a tie breaker, so products with the same price keep a fixed order between requests.
+export function productOrderBy(
+  sort: ShopSort,
+): Prisma.ProductOrderByWithRelationInput | Prisma.ProductOrderByWithRelationInput[] {
+  if (sort === "price-asc") return [{ priceCents: "asc" }, { id: "asc" }];
+  if (sort === "price-desc") return [{ priceCents: "desc" }, { id: "asc" }];
   return { createdAt: "desc" };
 }
 
@@ -113,11 +139,11 @@ export async function getFilterOptions() {
       select: { size: true, color: true },
     }),
   ]);
-  const unique = (xs: string[]) => [...new Set(xs)].sort();
+  const unique = (xs: string[]) => [...new Set(xs)];
   return {
     categories,
-    sizes: unique(variants.map((v) => v.size)),
-    colors: unique(variants.map((v) => v.color)),
+    sizes: sortSizes(unique(variants.map((v) => v.size))),
+    colors: unique(variants.map((v) => v.color)).sort(),
   };
 }
 
