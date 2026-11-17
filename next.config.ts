@@ -11,8 +11,8 @@ const nextConfig: NextConfig = {
   },
   partialPrefetching: true,
   experimental: {
-    // Default is 1 MB; the photo rule allows 5 MB plus multipart overhead.
-    serverActions: { bodySizeLimit: "6mb" },
+    // Default is 1 MB. Photos are capped at 4 MB (Vercel refuses bodies over 4.5 MB); 5 MB leaves room for the form data.
+    serverActions: { bodySizeLimit: "5mb" },
   },
   turbopack: {
     rules: {

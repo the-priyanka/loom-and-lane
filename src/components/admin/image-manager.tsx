@@ -1,10 +1,23 @@
 "use client";
 import Image from "next/image";
 import { useActionState, useTransition } from "react";
+import { checkImageFile } from "@/lib/image-rules";
 import { deleteProductImage, moveProductImage, uploadProductImage } from "@/server/admin-actions";
 
 export function ImageManager({ productId, images }: { productId: string; images: { id: string; url: string; alt: string }[] }) {
-  const [error, upload, uploading] = useActionState(uploadProductImage.bind(null, productId), null);
+  const [error, upload, uploading] = useActionState(async (prev: string | null, form: FormData) => {
+    // Check here first: a file over the limit would be refused before it even reaches our server action.
+    const file = form.get("file");
+    const problem = file instanceof File && file.size > 0 ? checkImageFile(file) : null;
+    if (problem) return problem;
+    try {
+      return await uploadProductImage(productId, prev, form);
+    } catch (e) {
+      // Network drop, body too large, or an expired login: show a message instead of the error page.
+      console.error("Photo upload failed", e);
+      return "Upload failed. Please try again.";
+    }
+  }, null);
   const [pending, start] = useTransition();
   return (
     <div className="text-sm">

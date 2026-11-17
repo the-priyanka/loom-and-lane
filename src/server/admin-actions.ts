@@ -99,10 +99,15 @@ export async function uploadProductImage(productId: string, _prev: string | null
     const msg = e instanceof Error ? e.message : "";
     return msg === "Supabase Storage is not configured" ? "Supabase Storage is not configured, so photos cannot be uploaded yet." : "Upload failed. Please try again.";
   }
-  const last = await db.productImage.aggregate({ where: { productId }, _max: { position: true } });
-  const position = (last._max.position ?? -1) + 1;
-  const product = await db.product.findUniqueOrThrow({ where: { id: productId }, select: { name: true } });
-  await db.productImage.create({ data: { productId, url, alt: product.name, position } });
+  try {
+    const last = await db.productImage.aggregate({ where: { productId }, _max: { position: true } });
+    const position = (last._max.position ?? -1) + 1;
+    const product = await db.product.findUniqueOrThrow({ where: { id: productId }, select: { name: true } });
+    await db.productImage.create({ data: { productId, url, alt: product.name, position } });
+  } catch (e) {
+    console.error("Saving the uploaded photo failed", e);
+    return "The photo was uploaded but could not be saved. Please try again.";
+  }
   revalidatePath(`/admin/products/${productId}`);
   return null;
 }

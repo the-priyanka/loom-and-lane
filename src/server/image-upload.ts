@@ -1,14 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX = 5 * 1024 * 1024;
-
-export function checkImageFile(file: { type: string; size: number }): string | null {
-  if (!TYPES.includes(file.type)) return "Please upload a JPG, PNG or WebP image.";
-  if (file.size > MAX) return "Images must be 5 MB or smaller.";
-  return null;
-}
+export { checkImageFile } from "@/lib/image-rules";
 
 export async function uploadToStorage(file: File, productId: string): Promise<string> {
   const url = process.env.SUPABASE_URL;
