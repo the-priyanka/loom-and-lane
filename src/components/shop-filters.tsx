@@ -33,8 +33,8 @@ export function ShopFilters({ options, current }: { options: Options; current: C
       </fieldset>
       <fieldset className="flex gap-2">
         <legend className="mb-2 font-semibold">Price ($)</legend>
-        <input name="min" type="number" min="0" placeholder="Min" defaultValue={current.minCents !== undefined ? current.minCents / 100 : ""} className="w-1/2 rounded border border-neutral-300 p-2" />
-        <input name="max" type="number" min="0" placeholder="Max" defaultValue={current.maxCents !== undefined ? current.maxCents / 100 : ""} className="w-1/2 rounded border border-neutral-300 p-2" />
+        <input name="min" type="number" min="0" placeholder="Min" aria-label="Minimum price" defaultValue={current.minCents !== undefined ? current.minCents / 100 : ""} className="w-1/2 rounded border border-neutral-300 p-2" />
+        <input name="max" type="number" min="0" placeholder="Max" aria-label="Maximum price" defaultValue={current.maxCents !== undefined ? current.maxCents / 100 : ""} className="w-1/2 rounded border border-neutral-300 p-2" />
       </fieldset>
       <fieldset>
         <legend className="mb-2 font-semibold">Sort</legend>

@@ -20,7 +20,7 @@ export default function Home() {
         <p className="mt-4 max-w-lg text-neutral-700">Simple pieces in good fabric, in sizes that fit.</p>
         <Link href="/shop" className="mt-8 inline-block rounded-md bg-neutral-900 px-6 py-3 font-semibold text-white">Shop now</Link>
       </section>
-      <section className="mt-12 grid grid-cols-3 gap-4">
+      <section className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[["Women", "women"], ["Men", "men"], ["Accessories", "accessories"]].map(([label, slug]) => (
           <Link key={slug} href={`/shop?category=${slug}`} className="rounded-lg border border-neutral-200 p-6 text-center font-semibold hover:border-neutral-900">{label}</Link>
         ))}
