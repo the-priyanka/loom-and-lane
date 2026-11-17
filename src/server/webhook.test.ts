@@ -10,7 +10,7 @@ const construct = (body: string, sig: string) => stripe.webhooks.constructEvent(
 
 const completed = JSON.stringify({
   id: "evt_1", object: "event", type: "checkout.session.completed",
-  data: { object: { id: "cs_1", object: "checkout.session", customer_details: { email: "a@b.test", name: "A B" }, collected_information: { shipping_details: { name: "A B", address: { line1: "1 St", line2: null, city: "X", state: null, postal_code: "1", country: "US" } } } } },
+  data: { object: { id: "cs_1", object: "checkout.session", payment_status: "paid", customer_details: { email: "a@b.test", name: "A B" }, collected_information: { shipping_details: { name: "A B", address: { line1: "1 St", line2: null, city: "X", state: null, postal_code: "1", country: "US" } } } } },
 });
 
 describe("handleStripeWebhook", () => {
@@ -28,6 +28,13 @@ describe("handleStripeWebhook", () => {
   });
   it("rejects a missing signature", async () => {
     expect((await handleStripeWebhook(completed, null, { constructEvent: construct, fulfil: vi.fn() })).status).toBe(400);
+  });
+  it("does not fulfil an unpaid session", async () => {
+    const unpaid = JSON.stringify({ id: "evt_3", object: "event", type: "checkout.session.completed", data: { object: { id: "cs_2", object: "checkout.session", payment_status: "unpaid" } } });
+    const fulfil = vi.fn();
+    const r = await handleStripeWebhook(unpaid, sign(unpaid), { constructEvent: construct, fulfil });
+    expect(r).toEqual({ status: 200, body: "Not paid yet" });
+    expect(fulfil).not.toHaveBeenCalled();
   });
   it("ignores other event types", async () => {
     const other = JSON.stringify({ id: "evt_2", object: "event", type: "customer.created", data: { object: {} } });

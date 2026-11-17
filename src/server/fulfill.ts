@@ -8,7 +8,7 @@ export type PaidInfo = {
 type Status = "PENDING" | "PAID" | "SHIPPED" | "DELIVERED" | "CANCELLED";
 export type FulfilStore = {
   findOrderBySession(sessionId: string): Promise<{ id: string; status: Status; items: { variantId: string; quantity: number }[] } | null>;
-  markPaid(orderId: string, info: PaidInfo, paidAt: Date): Promise<void>;
+  markPaid(orderId: string, info: PaidInfo, paidAt: Date): Promise<boolean>;
   decrementStock(variantId: string, quantity: number): Promise<boolean>;
   flagNeedsAttention(orderId: string): Promise<void>;
 };
@@ -18,9 +18,12 @@ export async function fulfilOrder(sessionId: string, info: PaidInfo, store: Fulf
   const order = await store.findOrderBySession(sessionId);
   if (!order) return "not-found";
   if (order.status !== "PENDING") return "already-done";
-  await store.markPaid(order.id, info, now);
+  // markPaid only succeeds for the one caller that flips PENDING to PAID, so a concurrent duplicate stops here
+  if (!(await store.markPaid(order.id, info, now))) return "already-done";
   let short = false;
-  for (const item of order.items) {
+  // fixed order (by variantId) so two concurrent orders never lock rows in opposite order
+  const items = [...order.items].sort((a, b) => (a.variantId < b.variantId ? -1 : a.variantId > b.variantId ? 1 : 0));
+  for (const item of items) {
     if (!(await store.decrementStock(item.variantId, item.quantity))) short = true;
   }
   if (short) await store.flagNeedsAttention(order.id);
@@ -32,10 +35,11 @@ export function runFulfilment(sessionId: string, info: PaidInfo): Promise<Fulfil
     const store: FulfilStore = {
       findOrderBySession: (id) => tx.order.findUnique({ where: { stripeSessionId: id }, select: { id: true, status: true, items: { select: { variantId: true, quantity: true } } } }),
       markPaid: async (orderId, i, paidAt) => {
-        await tx.order.update({
-          where: { id: orderId },
+        const r = await tx.order.updateMany({
+          where: { id: orderId, status: "PENDING" },
           data: { status: "PAID", paidAt, email: i.email, name: i.name, addressLine1: i.address.line1, addressLine2: i.address.line2, city: i.address.city, state: i.address.state, postalCode: i.address.postalCode, country: i.address.country },
         });
+        return r.count === 1;
       },
       decrementStock: async (variantId, quantity) => {
         const r = await tx.variant.updateMany({ where: { id: variantId, stock: { gte: quantity } }, data: { stock: { decrement: quantity } } });

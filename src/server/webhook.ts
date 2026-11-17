@@ -15,15 +15,20 @@ export function paidInfoFrom(s: Stripe.Checkout.Session): PaidInfo {
 }
 
 export async function handleStripeWebhook(rawBody: string, signature: string | null, deps: Deps): Promise<{ status: number; body: string }> {
-  if (!signature) return { status: 400, body: "Missing signature" };
+  if (!signature) {
+    console.warn("Stripe webhook rejected: missing signature header");
+    return { status: 400, body: "Missing signature" };
+  }
   let event: Stripe.Event;
   try {
     event = deps.constructEvent(rawBody, signature);
-  } catch {
+  } catch (e) {
+    console.warn("Stripe webhook rejected: bad signature:", e instanceof Error ? e.message : "unknown error");
     return { status: 400, body: "Bad signature" };
   }
   if (event.type !== "checkout.session.completed") return { status: 200, body: "Ignored" };
   const session = event.data.object as Stripe.Checkout.Session;
+  if (session.payment_status !== "paid") return { status: 200, body: "Not paid yet" };
   try {
     const result = await deps.fulfil(session.id, paidInfoFrom(session));
     return { status: 200, body: result };
