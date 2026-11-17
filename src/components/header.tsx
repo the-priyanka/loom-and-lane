@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CartButton } from "@/components/cart-button";
 import { site } from "@/lib/site";
 
 export function Header() {
@@ -11,6 +12,7 @@ export function Header() {
           <Link href="/shop?category=men">Men</Link>
           <Link href="/shop?category=accessories">Accessories</Link>
           <Link href="/shop">Shop all</Link>
+          <CartButton />
         </nav>
       </div>
     </header>

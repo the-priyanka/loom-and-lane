@@ -3,6 +3,8 @@ import { Geist } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { CartProvider } from "@/components/cart-provider";
+import { CartDrawer } from "@/components/cart-drawer";
 import { site } from "@/lib/site";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
@@ -17,9 +19,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={sans.variable}>
       <body className="min-h-screen bg-white font-sans text-neutral-900 antialiased">
-        <Header />
-        <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
-        <Footer />
+        <CartProvider>
+          <Header />
+          <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+          <Footer />
+          <CartDrawer />
+        </CartProvider>
       </body>
     </html>
   );
