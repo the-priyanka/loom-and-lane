@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkoutUrlProblem, siteUrlFrom } from "./site";
+import { siteUrlFrom } from "./site";
 
 describe("siteUrlFrom", () => {
   it("uses NEXT_PUBLIC_SITE_URL first, without a trailing slash", () => {
@@ -14,10 +14,3 @@ describe("siteUrlFrom", () => {
   });
 });
 
-describe("checkoutUrlProblem", () => {
-  it("flags a localhost URL in production only", () => {
-    expect(checkoutUrlProblem("http://localhost:3000", "production")).toMatch(/localhost/);
-    expect(checkoutUrlProblem("http://localhost:3000", "development")).toBeNull();
-    expect(checkoutUrlProblem("https://loom-and-lane.vercel.app", "production")).toBeNull();
-  });
-});

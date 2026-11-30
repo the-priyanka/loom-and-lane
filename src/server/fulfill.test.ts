@@ -3,12 +3,12 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/server/db", () => ({ db: {} }));
 import { fulfilOrder, type FulfilStore, type PaidInfo } from "./fulfill";
 
-const info: PaidInfo = { email: "a@b.test", name: "A B", address: { line1: "1 St", line2: null, city: "X", state: null, postalCode: "1", country: "US" } };
+const info: PaidInfo = { paymentId: "pay_1", email: "a@b.test", phone: null, name: "A B", address: { line1: "1 St", line2: null, city: "X", state: null, postalCode: "1", country: "US" } };
 
 function fakeStore(status: "PENDING" | "PAID", stock: Record<string, number>, claim = true, order: string[] = []) {
   const calls: string[] = [];
   const store: FulfilStore = {
-    findOrderBySession: async () => ({ id: "o1", status, items: [{ variantId: "b", quantity: 1 }, { variantId: "a", quantity: 2 }] }),
+    findOrderByPaymentOrder: async () => ({ id: "o1", status, items: [{ variantId: "b", quantity: 1 }, { variantId: "a", quantity: 2 }] }),
     markPaid: async () => { calls.push("markPaid"); return claim; },
     decrementStock: async (id, q) => { order.push(id); if (stock[id] >= q) { stock[id] -= q; return true; } return false; },
     flagNeedsAttention: async () => { calls.push("flag"); },
@@ -47,7 +47,7 @@ describe("fulfilOrder", () => {
     expect(order).toEqual(["a", "b"]);
   });
   it("reports unknown sessions", async () => {
-    const store = { ...fakeStore("PENDING", {}).store, findOrderBySession: async () => null };
+    const store = { ...fakeStore("PENDING", {}).store, findOrderByPaymentOrder: async () => null };
     expect(await fulfilOrder("nope", info, store, new Date())).toBe("not-found");
   });
 });

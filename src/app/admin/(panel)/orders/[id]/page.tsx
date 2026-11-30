@@ -17,11 +17,12 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         <OrderStatusForm orderId={o.id} status={o.status} />
       </div>
       <p>Status: <strong>{o.status}</strong>{o.paidAt && ` (paid ${o.paidAt.toISOString().slice(0, 16).replace("T", " ")} UTC)`}</p>
-      {o.needsAttention && <p className="rounded bg-red-50 p-3 text-red-800">Stock ran out for at least one item after payment. Refund that item from the Stripe dashboard (test mode).</p>}
+      {o.needsAttention && <p className="rounded bg-red-50 p-3 text-red-800">Stock ran out for at least one item after payment. Refund that item from the Razorpay dashboard (test mode).</p>}
       <div>
-        <p className="font-semibold">Ship to</p>
-        <p>{o.name}<br />{o.addressLine1}{o.addressLine2 && <>, {o.addressLine2}</>}<br />{o.city} {o.state} {o.postalCode}<br />{o.country}</p>
-        <p className="mt-1 text-neutral-600">{o.email}</p>
+        <p className="font-semibold">Buyer</p>
+        {o.addressLine1 && <p>{o.name}<br />{o.addressLine1}{o.addressLine2 && <>, {o.addressLine2}</>}<br />{o.city} {o.state} {o.postalCode}<br />{o.country}</p>}
+        <p className="mt-1 text-neutral-600">{o.email}{o.phone && <> · {o.phone}</>}</p>
+        {o.paymentId && <p className="mt-1 text-neutral-500">Razorpay payment {o.paymentId}</p>}
       </div>
       <ul className="divide-y rounded-lg border">
         {o.items.map((i) => (

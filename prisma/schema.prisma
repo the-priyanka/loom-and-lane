@@ -77,26 +77,28 @@ model Variant {
 }
 
 model Order {
-  id              String      @id @default(cuid())
-  number          String      @unique
-  status          OrderStatus @default(PENDING)
-  needsAttention  Boolean     @default(false)
-  email           String?
-  name            String?
-  addressLine1    String?
-  addressLine2    String?
-  city            String?
-  state           String?
-  postalCode      String?
-  country         String?
-  subtotalCents   Int
-  totalCents      Int
-  stripeSessionId String?     @unique
-  userId          String?
-  user            User?       @relation(fields: [userId], references: [id])
-  createdAt       DateTime    @default(now())
-  paidAt          DateTime?
-  items           OrderItem[]
+  id             String      @id @default(cuid())
+  number         String      @unique
+  status         OrderStatus @default(PENDING)
+  needsAttention Boolean     @default(false)
+  email          String?
+  name           String?
+  addressLine1   String?
+  addressLine2   String?
+  city           String?
+  state          String?
+  postalCode     String?
+  country        String?
+  subtotalCents  Int
+  totalCents     Int
+  paymentOrderId String?     @unique
+  paymentId      String?
+  phone          String?
+  userId         String?
+  user           User?       @relation(fields: [userId], references: [id])
+  createdAt      DateTime    @default(now())
+  paidAt         DateTime?
+  items          OrderItem[]
 
   @@index([status, createdAt])
 }

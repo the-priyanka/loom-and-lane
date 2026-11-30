@@ -4,8 +4,8 @@ import { loadVariants, parseLines, validateCart } from "@/server/cart-check";
 import { db } from "@/server/db";
 import { orderTotals } from "@/lib/money";
 import { makeOrderNumber } from "@/server/order-number";
-import { getStripe } from "@/server/stripe";
-import { checkoutUrlProblem, site } from "@/lib/site";
+import { STORE_CURRENCY } from "@/server/payment-check";
+import { createRazorpayOrder, getRazorpayKeys } from "@/server/razorpay";
 
 const START_FAILED = "Payment could not start, please try again.";
 
@@ -25,19 +25,18 @@ export async function getCartDetails(lines: CartLine[]): Promise<{ details: Cart
   return { details, problems: check.ok ? [] : check.problems };
 }
 
-export async function startCheckout(lines: CartLine[]): Promise<{ url: string } | { problems: CartProblem[] } | { error: string }> {
+export type CheckoutStart = {
+  razorpay: { keyId: string; orderId: string; amount: number; currency: string; orderNumber: string };
+};
+
+export async function startCheckout(lines: CartLine[]): Promise<CheckoutStart | { problems: CartProblem[] } | { error: string }> {
   const check = await validateCart(lines, loadVariants);
   if (!check.ok) return { problems: check.problems };
   const { subtotalCents, totalCents } = orderTotals(check.lines);
-  const urlProblem = checkoutUrlProblem(site.url, process.env.NODE_ENV);
-  if (urlProblem) {
-    console.error(`startCheckout refused: ${urlProblem}`);
-    return { error: START_FAILED };
-  }
   try {
-    // Create the Stripe client first: a missing or non-test key must not leave an orphan PENDING order.
-    const stripe = getStripe();
-    let order: { id: string } | undefined;
+    // Read the keys first: a missing or live key must not leave an orphan PENDING order.
+    const keys = getRazorpayKeys();
+    let order: { id: string; number: string } | undefined;
     for (let attempt = 0; !order; attempt++) {
       try {
         order = await db.order.create({
@@ -45,6 +44,7 @@ export async function startCheckout(lines: CartLine[]): Promise<{ url: string } 
             number: makeOrderNumber(new Date(), Math.random), subtotalCents, totalCents,
             items: { create: check.lines.map((l) => ({ variantId: l.variantId, productName: l.productName, size: l.size, color: l.color, unitPriceCents: l.unitPriceCents, quantity: l.quantity })) },
           },
+          select: { id: true, number: true },
         });
       } catch (e) {
         // Unique order number clash: try again with a new random part.
@@ -52,24 +52,10 @@ export async function startCheckout(lines: CartLine[]): Promise<{ url: string } 
         throw e;
       }
     }
-    const session = await stripe.checkout.sessions.create({
-      mode: "payment",
-      // Card only. Stripe 23 (API "endive") removed payment_method_types from session create;
-      // allowed_payment_method_types is its replacement and filters the offered methods down to card.
-      allowed_payment_method_types: ["card"],
-      client_reference_id: order.id,
-      metadata: { orderId: order.id },
-      line_items: check.lines.map((l) => ({
-        quantity: l.quantity,
-        price_data: { currency: "usd", unit_amount: l.unitPriceCents, product_data: { name: `${l.productName} (${l.color} / ${l.size})` } },
-      })),
-      shipping_address_collection: { allowed_countries: ["US", "CA", "GB", "AU", "IN"] },
-      success_url: `${site.url}/order/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${site.url}/cart`,
-    });
-    await db.order.update({ where: { id: order.id }, data: { stripeSessionId: session.id } });
-    if (!session.url) return { error: START_FAILED };
-    return { url: session.url };
+    // Amount comes from our database prices, never from the browser. USD amounts are in cents.
+    const rp = await createRazorpayOrder(keys, { amount: totalCents, currency: STORE_CURRENCY, receipt: order.number, notes: { orderId: order.id } });
+    await db.order.update({ where: { id: order.id }, data: { paymentOrderId: rp.id } });
+    return { razorpay: { keyId: keys.keyId, orderId: rp.id, amount: rp.amount, currency: rp.currency, orderNumber: order.number } };
   } catch (e) {
     console.error("startCheckout failed", e);
     return { error: START_FAILED };

@@ -7,10 +7,10 @@ import { db } from "@/server/db";
 
 export const metadata = { title: "Order", robots: { index: false } };
 
-async function OrderView({ searchParams }: { searchParams: Promise<{ session_id?: string }> }) {
-  const { session_id } = await searchParams;
-  if (!session_id) return <p>No order found.</p>;
-  const order = await db.order.findUnique({ where: { stripeSessionId: session_id }, include: { items: true } });
+async function OrderView({ searchParams }: { searchParams: Promise<{ order_id?: string }> }) {
+  const { order_id } = await searchParams;
+  if (!order_id) return <p>No order found.</p>;
+  const order = await db.order.findUnique({ where: { paymentOrderId: order_id }, include: { items: true } });
   if (!order) return <p>No order found.</p>;
   if (order.status === "PENDING") return <PaymentRefresher />;
   return (
@@ -32,6 +32,6 @@ async function OrderView({ searchParams }: { searchParams: Promise<{ session_id?
   );
 }
 
-export default function SuccessPage(props: { searchParams: Promise<{ session_id?: string }> }) {
+export default function SuccessPage(props: { searchParams: Promise<{ order_id?: string }> }) {
   return <Suspense fallback={<p>Loading...</p>}><OrderView searchParams={props.searchParams} /></Suspense>;
 }

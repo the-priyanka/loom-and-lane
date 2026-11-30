@@ -12,7 +12,7 @@ const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: `${site.name} | Demo clothing store`, template: `%s | ${site.name}` },
-  description: "A demo clothing store built with Next.js, Prisma and Stripe test mode.",
+  description: "A demo clothing store built with Next.js, Prisma and Razorpay test mode.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
